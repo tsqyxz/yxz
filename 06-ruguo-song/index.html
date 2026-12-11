@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>如果</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%;background:radial-gradient(circle at 50% 30%,#1b2a3a 0%,#0d1620 70%);color:#e8eef5;font-family:"PingFang SC","Microsoft YaHei",sans-serif;display:flex;align-items:center;justify-content:center;overflow:hidden}
+body{min-height:100vh}
+.wrap{width:100%;max-width:420px;padding:40px 26px;text-align:center}
+.cover{width:150px;height:150px;margin:0 auto 30px;border-radius:50%;background:linear-gradient(145deg,#2b4257,#16283a);box-shadow:0 12px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;position:relative}
+.cover::after{content:"";position:absolute;width:34px;height:34px;border-radius:50%;background:#0d1620;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.cover.playing{animation:spin 12s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cover .note{font-size:54px;color:#7fb3c8;opacity:.85;position:relative;z-index:1}
+h1{font-size:26px;font-weight:500;letter-spacing:6px;margin:0 0 12px;color:#f2f6fa}
+.lyricist{font-size:13px;font-weight:400;letter-spacing:2px;color:#8ba6ba;margin:0 0 40px}
+@media (max-height:600px){.cover{width:120px;height:120px;margin-bottom:22px}.lyricist{margin-bottom:28px}}
+.bar{max-width:340px;margin:0 auto 22px;padding:6px 0}
+.time{display:flex;justify-content:space-between;font-size:11px;color:#8097aa;margin-top:8px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:#3a5266}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;margin-top:-6px;border-radius:50%;background:#9fd0e0;box-shadow:0 0 0 4px rgba(159,208,224,.16)}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:#3a5266}
+input[type=range]::-moz-range-thumb{width:17px;height:17px;border:none;border-radius:50%;background:#9fd0e0}
+.ctrl{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:10px}
+.ctrl button{background:none;border:none;color:#cfe0ec;font-size:30px;cursor:pointer;padding:6px 10px;line-height:1;font-family:inherit}
+.ctrl button:focus{outline:none}
+#play{font-size:44px;color:#9fd0e0}
+.tip{font-size:11px;color:#637b8e;margin-top:34px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cover" id="cover"><span class="note">♪</span></div>
+  <h1>如果</h1>
+  <p class="lyricist">歌词：杨兴志</p>
+  <div class="bar">
+    <input type="range" id="seek" value="0" max="100" step="0.1">
+    <div class="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  </div>
+  <div class="ctrl">
+    <button id="back" title="后退10秒">↺</button>
+    <button id="play" title="播放/暂停">▶</button>
+    <button id="fwd" title="前进10秒">↻</button>
+  </div>
+</div>
+<audio id="audio" preload="auto" loop></audio>
+<script>
+var a=document.getElementById('audio'),play=document.getElementById('play'),cover=document.getElementById('cover'),seek=document.getElementById('seek');
+var seeking=false,ready=false;
+function fmt(s){if(!isFinite(s))return'0:00';var m=Math.floor(s/60),x=Math.floor(s%60);return m+':'+ (x<10?'0':'')+x;}
+function paint(){
+  play.textContent=a.paused?'▶':'❚❚';
+  cover.classList.toggle('playing',!a.paused);
+  if(!seeking&&a.duration)seek.value=(a.currentTime/a.duration*100);
+  document.getElementById('cur').textContent=fmt(a.currentTime);
+}
+function jump(){
+  if(!ready||!a.duration)return;
+  a.currentTime=(parseFloat(seek.value)/100)*a.duration;
+  document.getElementById('cur').textContent=fmt(a.currentTime);
+}
+a.addEventListener('loadedmetadata',function(){document.getElementById('dur').textContent=fmt(a.duration);paint();});
+a.addEventListener('timeupdate',paint);
+a.addEventListener('play',paint);
+a.addEventListener('pause',paint);
+a.addEventListener('seeked',paint);
+play.onclick=function(){if(!ready)return;if(a.paused){a.play().catch(function(){});}else{a.pause();}};
+document.getElementById('back').onclick=function(){if(!ready)return;a.currentTime=Math.max(0,a.currentTime-10);paint();};
+document.getElementById('fwd').onclick=function(){if(!ready)return;a.currentTime=Math.min(a.duration||0,a.currentTime+10);paint();};
+seek.addEventListener('input',function(){seeking=true;jump();});
+seek.addEventListener('change',function(){seeking=false;jump();});
+['pointerup','pointercancel','touchend','mouseup'].forEach(function(ev){
+  window.addEventListener(ev,function(){if(seeking){seeking=false;jump();}});
+});
+function tryPlay(){if(ready)a.play().catch(function(){});}
+document.body.addEventListener('touchstart',tryPlay,{passive:true});
+window.addEventListener('load',function(){
+  fetch('song.mp3?sharecode=QD3RVPEQ66').then(function(r){return r.blob();}).then(function(b){
+    a.src=URL.createObjectURL(b);
+    ready=true;
+    tryPlay();
+  }).catch(function(){
+    a.src='song.mp3?sharecode=QD3RVPEQ66';
+    ready=true;
+    tryPlay();
+  });
+});
+</script>
+</body>
+</html>

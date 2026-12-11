@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凸透镜成像规律</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;margin:0;padding:18px;background:#f5f7fa;color:#1f2937}
+.hd{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.hd h1{font-size:20px;font-weight:600;margin:0;color:#0f766e}
+.hd .sub{font-size:13px;color:#6b7280}
+.wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.stage{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:8px;line-height:0}
+canvas{display:block;max-width:100%;border-radius:6px;background:#fbfcff;cursor:default;touch-action:none}
+canvas.drag{cursor:ew-resize}
+.panel{width:300px;flex:0 0 300px;background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:16px}
+.grp{margin-bottom:16px}
+.grp h3{font-size:13px;font-weight:600;color:#0f766e;margin:0 0 10px}
+.row{margin-bottom:12px}
+.row label{display:flex;justify-content:space-between;font-size:12px;color:#6b7280;margin-bottom:5px}
+.row label b{color:#111827;font-weight:600}
+input[type=range]{width:100%;accent-color:#0d9488;cursor:pointer}
+.info{background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;margin-bottom:16px}
+.info .name{font-size:15px;font-weight:600;color:#0f766e;margin-bottom:7px;line-height:1.5}
+.info .line{font-size:12px;color:#4b5563;line-height:1.8}
+.info .line b{color:#111827;font-weight:600}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.presets button{font-family:inherit;font-size:12px;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#374151;cursor:pointer;flex:1 1 auto}
+.presets button:hover{background:#f3f4f6}
+.presets button.on{background:#e0f2f1;border-color:#0d9488;color:#0f766e}
+.tip{margin-top:8px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.7}
+.tip b{color:#374151;font-weight:600}
+@media(max-width:760px){body{padding:10px}.panel{width:100%;flex-basis:auto}.stage{max-width:100%}}
+</style>
+</head>
+<body>
+<div class="hd">
+  <h1>凸透镜成像规律</h1>
+  <span class="sub">拖动物体或滑块，实时看像的位置和大小</span>
+</div>
+<div class="wrap">
+  <div class="stage"><canvas id="cv"></canvas></div>
+  <div class="panel">
+    <div class="info">
+      <div class="name" id="iname">倒立、缩小的实像</div>
+      <div class="line">物距 u=<b id="iu">45</b>　焦距 f=<b id="if">15</b></div>
+      <div class="line">像距 v=<b id="iv">23</b>　放大率 <b id="im">0.5</b></div>
+      <div class="line" id="idesc">应用：照相机</div>
+    </div>
+    <div class="grp">
+      <h3>调节</h3>
+      <div class="row">
+        <label><span>物距 u</span><b id="uv">45</b></label>
+        <input type="range" id="u" min="8" max="60" value="45">
+      </div>
+      <div class="row">
+        <label><span>焦距 f</span><b id="fv">15</b></label>
+        <input type="range" id="f" min="8" max="25" value="15">
+      </div>
+    </div>
+    <div class="grp">
+      <h3>典型位置</h3>
+      <div class="presets">
+        <button data-u="60">u&gt;2f</button>
+        <button data-u="30">u=2f</button>
+        <button data-u="22">f&lt;u&lt;2f</button>
+        <button data-u="15">u=f</button>
+        <button data-u="10">u&lt;f</button>
+      </div>
+    </div>
+    <div class="tip">
+      <b>观察提示</b><br>
+      · 三条光线交于一点，就是像的位置<br>
+      · 红线平行主轴，过透镜后过焦点<br>
+      · 绿线过光心，方向不变<br>
+      · 物距小于焦距时成虚像，光屏接不到<br>
+      · 也可以直接拖动左边的物体
+    </div>
+  </div>
+</div>
+<script>
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var W=900,H=560,dpr=window.devicePixelRatio||1;
+cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+function fitCanvas(){
+  var maxW=window.innerWidth<=760?window.innerWidth-44:cv.parentNode.clientWidth-16;
+  var s=Math.min(1,maxW/W);
+  cv.style.width=(W*s)+'px';cv.style.height=(H*s)+'px';
+}
+fitCanvas();window.addEventListener('resize',fitCanvas);
+
+var SCALE=6,axisY=280,cx=450;
+var U=45,F=15;
+var OBJH=52;
+
+function sx(x){return cx+x*SCALE;}
+function isReal(){return U>F+0.01;}
+function atFocus(){return Math.abs(U-F)<0.6;}
+function vval(){return U*F/(U-F);}
+function mag(){return -vval()/U;}
+
+function txt(s,x,y,size,color,align){
+  ctx.font=(size||13)+'px "Microsoft YaHei",sans-serif';
+  ctx.fillStyle=color||'#64748b';
+  ctx.textAlign=align||'center';ctx.textBaseline='middle';
+  ctx.fillText(s,x,y);
+}
+
+function arrow(x,top,bottom,color,dash){
+  ctx.save();
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.4;
+  if(dash)ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(x,bottom);ctx.lineTo(x,top+8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x-7,top+14);ctx.lineTo(x+7,top+14);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+function line(x1,y1,x2,y2,color){
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+  ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.stroke();
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+
+  ctx.beginPath();ctx.moveTo(40,axisY);ctx.lineTo(W-40,axisY);
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.2;ctx.stroke();
+  for(var x=-70;x<=70;x+=5){
+    var px=sx(x),tick=(x%10===0)?6:3;
+    ctx.beginPath();ctx.moveTo(px,axisY-tick);ctx.lineTo(px,axisY+tick);
+    ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1;ctx.stroke();
+  }
+  txt('主光轴',40,axisY-18,12,'#94a3b8','left');
+
+  ctx.beginPath();ctx.moveTo(cx,90);ctx.lineTo(cx,axisY+150);
+  ctx.strokeStyle='rgba(13,148,136,0.18)';ctx.lineWidth=26;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,axisY-90);ctx.quadraticCurveTo(cx-12,axisY,cx,axisY+90);
+  ctx.quadraticCurveTo(cx+12,axisY,cx,axisY-90);
+  ctx.strokeStyle='#0d9488';ctx.lineWidth=2.4;ctx.stroke();
+  txt('凸透镜',cx,105,12,'#0f766e');
+
+  var f2x=sx(2*F),f1x=sx(F),fmx=sx(-F),f2mx=sx(-2*F);
+  [[f2x,'2F'],[f1x,'F'],[fmx,'F'],[f2mx,'2F']].forEach(function(p){
+    ctx.beginPath();ctx.moveTo(p[0],axisY-4);ctx.lineTo(p[0],axisY+4);
+    ctx.strokeStyle='#64748b';ctx.lineWidth=1.4;ctx.stroke();
+    txt(p[1],p[0],axisY+18,12,'#64748b');
+  });
+
+  var ox=sx(-U),oy=axisY-OBJH;
+  arrow(ox,oy,axisY,'#d97757',false);
+  txt('物体',ox,axisY+24,12,'#b45309');
+  txt('u='+U.toFixed(0),ox,axisY+42,12,'#94a3b8');
+
+  if(atFocus()){
+    var xr=sx(F+70);
+    line(cx,oy,xr,oy+(xr-cx)/F*OBJH,'#dc2626');
+    line(cx,oy,ox,axisY,'#16a34a');
+    txt('平行光射出，不成像',cx+150,120,14,'#dc2626');
+    return;
+  }
+
+  var v=vval(),m=mag();
+  var imTop=axisY-m*OBJH,ix=sx(v);
+  var fLeft=sx(-F),xLimit=W-45;
+
+  line(ox,oy,cx,oy,'#dc8a6a');
+  line(ox,oy,cx,axisY,'#6fae86');
+
+  if(isReal()){
+    var xEnd=Math.min(ix,xLimit);
+    line(cx,oy,xEnd,oy+(xEnd-cx)*OBJH/(F*SCALE),'#dc8a6a');
+    line(cx,axisY,xEnd,axisY+(xEnd-cx)*OBJH/(U*SCALE),'#6fae86');
+    if(U>F+0.01){
+      line(ox,oy,fLeft,axisY,'#8b83c4');
+      line(fLeft,axisY,cx,imTop,'#8b83c4');
+      line(cx,imTop,Math.min(ix+30,xLimit),imTop,'#8b83c4');
+    }
+    if(ix<xLimit){
+      arrow(ix,imTop,axisY,'#b4718f',false);
+      txt('像',ix,axisY+(m<0?26:-24),12,'#9d4e6c');
+      var screenX=ix+14;
+      ctx.beginPath();ctx.moveTo(screenX,118);ctx.lineTo(screenX,axisY+118);
+      ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;ctx.stroke();
+      txt('光屏',screenX,132,12,'#94a3b8');
+    }else{
+      txt('像在很远处，光具座上接不到',xLimit-8,124,13,'#9d4e6c','right');
+    }
+  }else{
+    var xEnd=cx+150;
+    line(cx,oy,xEnd,oy+(xEnd-cx)*OBJH/(F*SCALE),'#dc8a6a');
+    line(cx,axisY,xEnd,axisY+(xEnd-cx)*OBJH/(U*SCALE),'#6fae86');
+    ctx.save();ctx.setLineDash([5,4]);
+    line(cx,oy,ix,imTop,'#dc8a6a');
+    line(cx,axisY,ix,imTop,'#6fae86');
+    ctx.restore();
+    if(ix>40){
+      arrow(ix,imTop,axisY,'#9d4e6c',true);
+      txt('虚像（光屏接不到）',ix,imTop-24,13,'#9d4e6c');
+    }else{
+      txt('虚像在很远处',52,imTop-20,13,'#9d4e6c','left');
+    }
+  }
+}
+
+function sync(){
+  document.getElementById('uv').textContent=U;
+  document.getElementById('fv').textContent=F;
+  document.getElementById('iu').textContent=U;
+  document.getElementById('if').textContent=F;
+  document.getElementById('u').value=U;
+  document.getElementById('f').value=F;
+  var nm,id;
+  if(atFocus()){
+    nm='不成像';id='物体在焦点上，折射光平行射出，无论光屏放哪里都接不到像。';
+  }else if(!isReal()){
+    nm='正立、放大的虚像';
+    id='应用：放大镜　像与物在透镜同侧，光屏接不到。';
+  }else{
+    var v=vval(),ratio=U/F;
+    document.getElementById('iv').textContent=v.toFixed(0);
+    document.getElementById('im').textContent=Math.abs(mag()).toFixed(2);
+    if(ratio>2.2){nm='倒立、缩小的实像';id='应用：照相机';}
+    else if(Math.abs(ratio-2)<0.25){nm='倒立、等大的实像';id='物距等于二倍焦距，像也在二倍焦距处。';}
+    else{nm='倒立、放大的实像';id='应用：投影仪、幻灯机';}
+  }
+  if(atFocus()||!isReal()){
+    document.getElementById('iv').textContent='—';
+    document.getElementById('im').textContent='—';
+  }
+  document.getElementById('iname').textContent=nm;
+  document.getElementById('idesc').textContent=id;
+  document.querySelectorAll('.presets button').forEach(function(b){
+    var val=parseInt(b.getAttribute('data-u'));
+    b.classList.toggle('on',Math.abs(val-U)<0.6);
+  });
+}
+
+document.getElementById('u').oninput=function(){U=parseInt(this.value);sync();};
+document.getElementById('f').oninput=function(){F=parseInt(this.value);sync();};
+document.querySelectorAll('.presets button').forEach(function(b){
+  b.onclick=function(){U=parseInt(this.getAttribute('data-u'));sync();};
+});
+
+var dragging=false;
+cv.addEventListener('mousedown',function(e){
+  var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*(W/r.width);
+  if(Math.abs(mx-sx(-U))<34){dragging=true;}
+});
+window.addEventListener('mousemove',function(e){
+  if(!dragging)return;
+  var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*(W/r.width);
+  U=Math.round(Math.max(8,Math.min(60,-(mx-cx)/SCALE)));
+  sync();
+});
+window.addEventListener('mouseup',function(){dragging=false;});
+cv.addEventListener('touchstart',function(e){
+  var r=cv.getBoundingClientRect(),t=e.touches[0];
+  var mx=(t.clientX-r.left)*(W/r.width);
+  if(Math.abs(mx-sx(-U))<34)dragging=true;
+},{passive:true});
+window.addEventListener('touchmove',function(e){
+  if(!dragging||!e.touches.length)return;
+  var r=cv.getBoundingClientRect(),t=e.touches[0];
+  var mx=(t.clientX-r.left)*(W/r.width);
+  U=Math.round(Math.max(8,Math.min(60,-(mx-cx)/SCALE)));
+  sync();e.preventDefault();
+},{passive:false});
+window.addEventListener('touchend',function(){dragging=false;});
+
+function loop(){render();requestAnimationFrame(loop);}
+sync();loop();
+</script>
+</body>
+</html>
